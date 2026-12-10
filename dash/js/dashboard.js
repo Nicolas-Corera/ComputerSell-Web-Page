@@ -2615,6 +2615,7 @@ import { initBannerEditor } from "./banners-editor.js";
               <div class="body"><strong>${escapeHtml(p.name)}</strong><small>${escapeHtml(p.sku)} · ${CATEGORIES[p.cat] ? CATEGORIES[p.cat].label : "—"} · stock ${p.stock} · ${fmtRelative(p.createdAt)}</small></div>
               <span class="badge ${p.status === "publicado" ? "is-ok" : p.status === "borrador" ? "is-warn" : "is-muted"}">${p.status}</span>
               <span class="val is-money">${formatPrice(p.price)}</span>
+              ${p.status === "publicado" ? "" : `<button class="iconBtn is-sm" type="button" data-pub-product="${p.id}" title="Publicar en la tienda"><svg><use href="#ic-cloud_upload" /></svg></button>`}
               <button class="iconBtn is-sm" type="button" data-copy-product="${p.id}" title="Publicar similar"><svg><use href="#ic-content_copy" /></svg></button>
               <button class="iconBtn is-sm" type="button" data-edit-product="${p.id}" title="Editar"><svg><use href="#ic-edit" /></svg></button>
               <button class="iconBtn is-sm is-danger" type="button" data-del-product="${p.id}" title="Eliminar"><svg><use href="#ic-delete" /></svg></button>
@@ -2627,6 +2628,22 @@ import { initBannerEditor } from "./banners-editor.js";
     }
     RENDERERS._redrawUploaded = renderUploaded;
     uploadedList.addEventListener("click", async (e) => {
+      const pb = e.target.closest("[data-pub-product]");
+      if (pb) {
+        const q = PRODUCTS.find((x) => x.id === pb.dataset.pubProduct);
+        if (!q) return;
+        if (!(q.price > 0) || !q.img) {
+          toast("Al borrador le falta precio o imágenes: completalo y publicalo desde el formulario", "bad");
+          return RENDERERS._editProduct(q.id);
+        }
+        pb.disabled = true;
+        const { error } = await sb.from("products").update({ status: "publicado" }).eq("id", q.id);
+        pb.disabled = false;
+        if (error) return toast(errText(error, "No se pudo publicar el producto"), "bad");
+        await loadProducts();
+        renderUploaded();
+        return toast(`"${q.name}" publicado en la tienda`, "ok");
+      }
       const cp = e.target.closest("[data-copy-product]");
       if (cp) return RENDERERS._editProduct(cp.dataset.copyProduct, true);
       const ed = e.target.closest("[data-edit-product]");
