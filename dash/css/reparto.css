@@ -1,0 +1,48 @@
+/* Vista "Reparto": pensada para usarse desde el celular */
+.reparto {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  max-width: 640px;
+}
+.reparto-bar,
+.reparto-card {
+  background: var(--bg-1);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.reparto-main {
+  justify-content: center;
+  min-height: 56px;
+  font-size: 17px;
+}
+.reparto-status {
+  color: var(--text-2);
+  font-size: 14px;
+}
+.reparto-warn {
+  color: var(--warn);
+  font-size: 13px;
+}
+.reparto-card.is-live {
+  border-color: var(--ok);
+}
+.reparto-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.reparto-head input {
+  width: 20px;
+  height: 20px;
+  flex: none;
+}
+.reparto-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}

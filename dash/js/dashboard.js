@@ -10,8 +10,10 @@ import { DEFAULT_FRAME, normalizeFrame, frameStyle, framesToSave } from "/assets
 import {
   PRODUCTS, ORDERS, RESERVAS, INVOICES, RECEIPTS, NOTIFS, CUSTOMERS, REVOCATIONS, USER,
   requireAdmin, loadAll, onChange, startRealtime, setOrderStatus, reviewReceipt, markRead, receiptUrl, loadProducts,
-  setProductStock, setRevocationStatus, STORE, setMaintenance,
+  setProductStock, setRevocationStatus, STORE, setMaintenance, adminDispatchPrivate,
 } from "./data.js";
+import { initDelivery } from "./reparto.js";
+import { trackingPath } from "/assets/js/core/private-tracking.js";
 import { initBannerEditor } from "./banners-editor.js";
 
 (async function () {
@@ -239,6 +241,7 @@ import { initBannerEditor } from "./banners-editor.js";
     arrepentimientos: ["Arrepentimientos", "Solicitudes del Botón de arrepentimiento"],
     cargas: ["Cargas", "Publicá un producto nuevo en el catálogo"],
     tienda: ["Tienda", "Estado de la tienda online"],
+    reparto: ["Reparto", "Envíos propios y ubicación en vivo"],
     perfil: ["Mi perfil", USER.email],
   };
 
@@ -1231,29 +1234,83 @@ import { initBannerEditor } from "./banners-editor.js";
   const NEXT_STATUS = { pendiente: "pagado", pagado: "preparando", preparando: "enviado" };
   const NEXT_LABEL = { pendiente: "Marcar como pagado", pagado: "Pasar a preparación", preparando: "Marcar como despachado" };
 
-  // Pide el código de seguimiento del correo antes de marcar como despachado
+  // Cómo se envía: Correo Argentino (con su código) o envío propio (el código
+  // lo genera la base y el cliente te sigue en el mapa)
   function trackingModal(o) {
     return new Promise((resolve) => {
+      const own = o.carrier === "propio";
       openModal(`
         <h3>Despachar ${escapeHtml(o.id)}</h3>
-        <p>Ingresá el código de seguimiento del correo. El cliente lo ve en "Seguimiento" del pedido y recibe un aviso.</p>
+        <p>El cliente lo ve en "Seguimiento" del pedido y recibe un aviso.</p>
         <label class="field" style="margin-top:12px">
+          <span>Tipo de envío</span>
+          <select id="carrierSelect">
+            <option value="correo">Correo Argentino</option>
+            <option value="propio"${own ? " selected" : ""}>Envío propio (lo llevo yo)</option>
+          </select>
+        </label>
+        <label class="field" style="margin-top:12px" id="trackingField">
           <span>Código de seguimiento</span>
-          <input type="text" id="trackingInput" placeholder="Ej: AB123456789AR" value="${escapeHtml(o.tracking || "")}" autocomplete="off" />
+          <input type="text" id="trackingInput" placeholder="Ej: AB123456789AR" value="${own ? "" : escapeHtml(o.tracking || "")}" autocomplete="off" />
           <span class="field-help">Podés dejarlo vacío y cargarlo después.</span>
         </label>
+        <p class="field-help" id="ownHelp" style="margin-top:12px">Se genera un código propio. Cuando salgas, tocá "Salgo con estos pedidos" en la sección Reparto.</p>
         <div class="modal-actions">
           <button class="btn btn-ghost" type="button" data-close>Cancelar</button>
-          <button class="btn btn-secondary" type="button" id="modalOk"><svg><use href="#ic-check_circle" /></svg>Marcar como despachado</button>
+          <button class="btn btn-secondary" type="button" id="modalOk"><svg><use href="#ic-check_circle" /></svg>${o.status === "enviado" || o.status === "entregado" ? "Guardar" : "Marcar como despachado"}</button>
         </div>`);
-      setTimeout(() => $("#trackingInput").focus(), 50);
+      const select = $("#carrierSelect");
+      const sync = () => {
+        $("#trackingField").hidden = select.value === "propio";
+        $("#ownHelp").hidden = select.value !== "propio";
+      };
+      select.addEventListener("change", sync);
+      sync();
+      setTimeout(() => select.value === "correo" && $("#trackingInput").focus(), 50);
       $("#modalOk").addEventListener("click", () => {
-        const code = $("#trackingInput").value.trim();
+        const isOwn = select.value === "propio";
+        const code = isOwn ? "" : $("#trackingInput").value.trim();
         closeModal();
-        resolve({ ok: true, code });
+        resolve({ ok: true, own: isOwn, code });
       });
       $$("[data-close]", modal).forEach((b) => b.addEventListener("click", () => resolve({ ok: false })));
     });
+  }
+
+  const trackingLink = (o, code) => storeUrl(trackingPath(o.number, code));
+
+  async function copyText(text, done) {
+    try {
+      await navigator.clipboard.writeText(text);
+      toast(done, "ok");
+    } catch (e) {
+      toast(text);
+    }
+  }
+
+  // Código recién generado, con el link para mandarlo por WhatsApp
+  function ownTrackingModal(o, code) {
+    const link = trackingLink(o, code);
+    openModal(`
+      <h3>${escapeHtml(o.id)}: envío propio</h3>
+      <p>Código de seguimiento: <strong class="mono">${escapeHtml(code)}</strong>. Al cliente ya le llega por correo.</p>
+      <p class="mono" style="word-break:break-all;margin-top:8px">${escapeHtml(link)}</p>
+      <div class="modal-actions">
+        <button class="btn btn-ghost" type="button" data-close>Cerrar</button>
+        <button class="btn btn-secondary" type="button" id="copyLink"><svg><use href="#ic-content_copy" /></svg>Copiar link</button>
+      </div>`);
+    $("#copyLink").addEventListener("click", () => copyText(link, "Link copiado"));
+  }
+
+  async function dispatchOwn(o, button) {
+    if (o.status === "entregado") return toast("El pedido ya fue entregado.", "bad");
+    button.disabled = true;
+    try {
+      ownTrackingModal(o, await adminDispatchPrivate(o));
+    } catch (err) {
+      toast(errText(err), "bad");
+      button.disabled = false;
+    }
   }
 
   function orderTimeline(o) {
@@ -1329,7 +1386,7 @@ import { initBannerEditor } from "./banners-editor.js";
           ${o.surcharge ? `<dt>Recargo</dt><dd>$${formatPrice(o.surcharge)}</dd>` : ""}
           <dt><strong>Total</strong></dt><dd><strong style="font-family:var(--font-display);font-size:16px">$${formatPrice(o.total)}</strong></dd>
           ${o.status === "enviado" && o.deliverBy ? `<dt>Entrega estimada</dt><dd>Hasta el ${fmtDateTime(o.deliverBy)} <small class="muted">(ese día pasa solo a "Entregado")</small></dd>` : ""}
-          ${o.status === "enviado" || o.status === "entregado" ? `<dt>Seguimiento</dt><dd>${o.tracking ? `<span class="mono">${escapeHtml(o.tracking)}</span>` : '<span class="muted">Sin código</span>'} <button class="btn-text" type="button" id="editTracking" style="margin-left:6px">Editar</button></dd>` : ""}
+          ${o.status === "enviado" || o.status === "entregado" ? `<dt>Seguimiento</dt><dd>${o.carrier === "propio" ? "Envío propio · " : ""}${o.tracking ? `<span class="mono">${escapeHtml(o.tracking)}</span>` : '<span class="muted">Sin código</span>'} <button class="btn-text" type="button" id="editTracking" style="margin-left:6px">Editar</button>${o.carrier === "propio" ? ' <button class="btn-text" type="button" id="copyTrackingLink" style="margin-left:6px">Copiar link</button>' : ""}</dd>` : ""}
         </dl>
       </div>
       <div>
@@ -1353,6 +1410,7 @@ import { initBannerEditor } from "./banners-editor.js";
         if (next === "enviado") {
           const r = await trackingModal(o);
           if (!r.ok) return;
+          if (r.own) return dispatchOwn(o, adv);
           tracking = r.code;
         }
         // Marcar como pagado emite la nota de venta y avisa al cliente: se
@@ -1382,6 +1440,8 @@ import { initBannerEditor } from "./banners-editor.js";
       editTr.addEventListener("click", async () => {
         const r = await trackingModal(o);
         if (!r.ok) return;
+        if (r.own) return dispatchOwn(o, editTr);
+        if (o.carrier === "propio" && !r.code) return toast("Ingresá el código del correo para cambiar el tipo de envío.", "bad");
         try {
           await setOrderStatus(o, o.status, "", r.code);
           toast("Código de seguimiento actualizado. Le avisamos al cliente.", "ok");
@@ -1389,6 +1449,8 @@ import { initBannerEditor } from "./banners-editor.js";
           toast(errText(err), "bad");
         }
       });
+    const copyLink = $("#copyTrackingLink");
+    if (copyLink) copyLink.addEventListener("click", () => copyText(trackingLink(o, o.tracking), "Link copiado"));
     const inv2 = $("#drawerInvoice");
     if (inv2) inv2.addEventListener("click", () => previewInvoice(inv));
     const rec2 = $("#drawerReceipt");
@@ -3337,11 +3399,14 @@ import { initBannerEditor } from "./banners-editor.js";
     arrepentimientos: renderRevocations,
     cargas: renderUpload,
     tienda: renderStore,
+    reparto: () => delivery.render(),
     perfil: renderProfile,
   };
 
   applyAvatar();
   applyTheme(store.get("theme", "dark"));
+
+  const delivery = initDelivery({ root: $("#repartoRoot"), badge: $("#sbRepartoBadge"), toast, errText, confirmModal, trackingLink, copyText });
 
   // Realtime: cada cambio en la base refresca la vista que corresponda
   onChange((what) => {
@@ -3352,6 +3417,7 @@ import { initBannerEditor } from "./banners-editor.js";
       if (rendered.tienda) drawStore();
     }
     if (what === "banners" && bannerEditor) bannerEditor.refresh();
+    if (what === "orders") delivery.refresh();
     if (rendered.arrepentimientos && (what === "revocations" || what === "orders") && RENDERERS._redrawRevocations) RENDERERS._redrawRevocations();
     if (rendered.notificaciones && what === "notifs") renderNotifs();
     if (rendered.dashboard && what !== "notifs") renderDashboard();

@@ -10,6 +10,7 @@ import { printSaleNote } from "../core/sale-note.js";
 import { whatsappUrl } from "../core/legal.js";
 import { uploadReceipt, RECEIPT_ACCEPT } from "../core/receipts.js";
 import { push } from "../core/notifications.js";
+import { trackingPath } from "../core/private-tracking.js";
 
 const { formatPrice, escapeHtml, toast } = window.CS;
 const $ = (s) => document.querySelector(s);
@@ -352,7 +353,7 @@ async function renderPushCard() {
     });
 }
 
-// Seguimiento del envío (Correo Argentino)
+// Seguimiento del envío: Correo Argentino o envío propio (mapa en /seguimiento)
 function openTracking(o) {
   const box = sideCard("trackingBox");
   const code = (o.tracking || "").trim();
@@ -364,7 +365,11 @@ function openTracking(o) {
     </div>
     ${code ? `<div style="display:flex;gap:10px;flex-wrap:wrap">
       <button class="btn btn-third" type="button" id="copyTracking">Copiar código</button>
-      <a class="btn btn-secondary" href="https://www.correoargentino.com.ar/formularios/e-commerce" target="_blank" rel="noopener">Ir al correo</a>
+      ${
+        o.carrier === "propio"
+          ? `<a class="btn btn-secondary" href="${escapeHtml(trackingPath(o.number, code))}">Ver en el mapa</a>`
+          : '<a class="btn btn-secondary" href="https://www.correoargentino.com.ar/formularios/e-commerce" target="_blank" rel="noopener">Ir al correo</a>'
+      }
     </div>` : ""}`;
   box.scrollIntoView({ behavior: "smooth", block: "center" });
   const copy = box.querySelector("#copyTracking");

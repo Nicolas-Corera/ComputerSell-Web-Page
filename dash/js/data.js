@@ -145,6 +145,7 @@ export function normOrder(o) {
     status: o.status,
     installments: o.installments,
     tracking: o.tracking || "",
+    carrier: o.carrier || "correo", // "propio": lo reparte el dueño (0046)
     deliverBy: o.deliver_by ? new Date(o.deliver_by) : null, // despachado: pasa solo a "entregado" en esta fecha
     events: (o.order_events || []).slice().sort((a, b) => new Date(a.created_at) - new Date(b.created_at)),
     note: o.note,
@@ -320,6 +321,29 @@ export async function setMaintenance(on) {
 // ---------- Acciones (RPC) ----------
 export async function setOrderStatus(order, status, note, tracking) {
   const { error } = await sb.rpc("set_order_status", { p_order: order.uuid, p_status: status, p_note: note || "", p_tracking: tracking == null ? null : tracking });
+  if (error) throw error;
+}
+
+// ---------- Envío propio (0046) ----------
+export async function adminDispatchPrivate(order) {
+  const { data, error } = await sb.rpc("admin_dispatch_private", { p_order: order.uuid });
+  if (error) throw error;
+  return data;
+}
+
+export async function deliveryStart(ids) {
+  const { error } = await sb.rpc("delivery_start", { p_orders: ids });
+  if (error) throw error;
+}
+
+export async function deliveryPing(ids, fix) {
+  const { data, error } = await sb.rpc("delivery_ping", { p_orders: ids, p_lat: fix.lat, p_lng: fix.lng, p_accuracy: fix.accuracy });
+  if (error) throw error;
+  return data;
+}
+
+export async function deliveryStop(orderId) {
+  const { error } = await sb.rpc("delivery_stop", { p_order: orderId || null });
   if (error) throw error;
 }
 

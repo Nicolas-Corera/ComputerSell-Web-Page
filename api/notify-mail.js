@@ -66,6 +66,10 @@ module.exports = handler(["POST"], async (req, res) => {
     button = orderId
       ? { href: `${site}/compra-detalle?id=${orderId}`, label: n.type === "pago" && /rechazado/i.test(n.title) ? "Subir comprobante" : "Ver mi pedido" }
       : { href: `${site}/perfil`, label: "Ir a mi cuenta" };
+    // Envío propio (código CSE-): el botón lleva directo al mapa
+    const own = String(n.body || "").match(/CSE-[2-9A-HJKMNP-Z]{8}/);
+    const num = String(n.title || "").match(/CS-(\d+)/);
+    if (own && num) button = { href: `${site}/seguimiento?pedido=${num[1]}&codigo=${own[0]}`, label: "Seguir mi envío en el mapa" };
   } else if (n.audience === "admin" && n.mail) {
     to = env().NOTIFY_ADMIN_TO;
     button = { href: site.replace(/^(https?:\/\/)(www\.)?/, "$1dash."), label: "Abrir el panel" };
