@@ -16,6 +16,9 @@ const { handler, HttpError, send, readJson, requireUser, rpc, sbFetch, mpFetch, 
 const { parseItems, parseCustomer, placeOrder } = require("../_lib/checkout");
 
 const CARD_TYPES = { credito: "credit_card", debito: "debit_card" };
+// Las prepagas llegan identificadas como crédito ("master", "visa"); cobradas
+// como débito, Mercado Pago exige el id de débito
+const DEBIT_IDS = { master: "debmaster", visa: "debvisa", cabal: "debcabal" };
 
 const str = (v, max) => String(v == null ? "" : v).trim().slice(0, max || 200);
 const digits = (v) => String(v == null ? "" : v).replace(/\D/g, "");
@@ -116,7 +119,7 @@ module.exports = handler(["POST"], async (req, res) => {
         {
           amount: total,
           payment_method: {
-            id: paymentMethodId,
+            id: (method === "debito" && DEBIT_IDS[paymentMethodId]) || paymentMethodId,
             type: CARD_TYPES[method],
             token: cardToken,
             installments,
