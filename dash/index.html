@@ -24,6 +24,7 @@
     <link rel="stylesheet" href="/assets/css/components/product-card.css" />
     <link rel="stylesheet" href="/dash/css/dashboard.css" />
     <link rel="stylesheet" href="/dash/css/banners.css" />
+    <link rel="stylesheet" href="/dash/css/reparto.css" />
     <script src="/dash/js/theme-init.js"></script>
   </head>
 
@@ -102,6 +103,16 @@
           >
             <svg><use href="#ic-orders" /></svg>
             <span class="sb-text">Órdenes</span>
+          </button>
+          <button
+            class="sb-item"
+            type="button"
+            data-view="reparto"
+            data-tip="Reparto"
+          >
+            <svg><use href="#ic-shipping_truck" /></svg>
+            <span class="sb-text">Reparto</span>
+            <span class="sb-badge" id="sbRepartoBadge"></span>
           </button>
           <button
             class="sb-item"
@@ -570,6 +581,11 @@
             <div class="tableWrap">
               <table class="table" id="revocationsTable"></table>
             </div>
+          </section>
+
+          <!-- ========== REPARTO ========== -->
+          <section class="view" data-view="reparto">
+            <div id="repartoRoot" class="reparto"></div>
           </section>
 
           <!-- ========== FACTURAS ========== -->

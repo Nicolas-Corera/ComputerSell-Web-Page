@@ -22,10 +22,15 @@ const VERCEL_JSON = path.join(ROOT, "vercel.json");
 const RULES = (fs.existsSync(VERCEL_JSON) && JSON.parse(fs.readFileSync(VERCEL_JSON, "utf8")).headers) || [];
 const toObject = (rule) => Object.fromEntries(rule.headers.map((x) => [x.key, x.value]));
 const SECURITY_HEADERS = toObject(RULES.find((r) => !r.has && !r.missing) || { headers: [] });
-const EDITOR_HEADERS = toObject(RULES.find((r) => r.has) || { headers: [] });
+const EDITOR_HEADERS = toObject(RULES.find((r) => r.has && r.has.some((h) => h.type === "query")) || { headers: [] });
+// Lo que el panel pisa por host (Permissions-Policy: la ubicación para Reparto)
+const DASH_HEADERS = toObject(RULES.find((r) => r.has && r.has.some((h) => h.type === "host")) || { headers: [] });
 // En local el panel (dash.localhost) embebe la tienda (localhost): lo permite el frame-src (y cualquier puerto, por si el 3000 está ocupado)
 const devCsp = (h) => (h["Content-Security-Policy"] ? { ...h, "Content-Security-Policy": h["Content-Security-Policy"].replace("frame-src ", "frame-src http://localhost:* ").replace("http://dash.localhost:3000", "http://dash.localhost:*") } : h);
-const headersFor = (app, url, query) => devCsp(app === "tienda" && url === "/" && new URLSearchParams(query).get("editor") === "1" && Object.keys(EDITOR_HEADERS).length ? EDITOR_HEADERS : SECURITY_HEADERS);
+const headersFor = (app, url, query) => {
+  const base = app === "tienda" && url === "/" && new URLSearchParams(query).get("editor") === "1" && Object.keys(EDITOR_HEADERS).length ? EDITOR_HEADERS : SECURITY_HEADERS;
+  return devCsp(app === "dash" ? { ...base, ...DASH_HEADERS } : base);
+};
 
 const PORT = +(process.env.PORT || 3000);
 const HOST = process.env.DEV_HOST || "127.0.0.1";
