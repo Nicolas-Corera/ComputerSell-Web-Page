@@ -120,7 +120,8 @@ module.exports = handler(["POST"], async (req, res) => {
             // Las prepagas se eligen como débito, pero MP las cobra con su tipo
             type: method === "debito" && card.payment_type_id === "prepaid_card" ? "prepaid_card" : CARD_TYPES[method],
             token: cardToken,
-            installments,
+            // MP no acepta cuotas (ni siquiera 1) en una prepaga
+            ...(method === "debito" && card.payment_type_id === "prepaid_card" ? {} : { installments }),
             statement_descriptor: "COMPUTERSELL",
           },
         },
