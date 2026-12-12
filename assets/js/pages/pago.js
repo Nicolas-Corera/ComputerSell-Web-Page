@@ -698,15 +698,15 @@ loading(async function () {
         : state.method === "debito"
           ? "debit_card"
           : "";
-    const mismatch = !!(
-      pm &&
-      want &&
-      pm.payment_type_id &&
-      pm.payment_type_id !== want
-    );
+    // Las prepagas se cobran como débito
+    const type =
+      pm && pm.payment_type_id === "prepaid_card"
+        ? "debit_card"
+        : pm && pm.payment_type_id;
+    const mismatch = !!(want && type && type !== want);
     typeWarn.hidden = !mismatch;
     if (mismatch) {
-      const isCredit = pm.payment_type_id === "credit_card";
+      const isCredit = type === "credit_card";
       typeWarnText.textContent = `${pm.name} es una tarjeta de ${isCredit ? "crédito" : "débito"}. Elegí "Tarjeta de ${isCredit ? "crédito" : "débito"}" para pagar con ella.`;
       typeSwitch.textContent = `Cambiar a ${isCredit ? "crédito" : "débito"}`;
       typeSwitch.onclick = () => setMethod(isCredit ? "credito" : "debito");
