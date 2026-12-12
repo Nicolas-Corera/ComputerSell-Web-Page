@@ -1190,6 +1190,7 @@ loading(async function () {
       card: {
         token: token.id,
         payment_method_id: pm.id,
+        payment_type_id: pm.payment_type_id,
         bin: state.bin, // el backend verifica que MP no le sume interés en cuotas
         brand: pm.name,
         last_four: token.last_four_digits || "",
