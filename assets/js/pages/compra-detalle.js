@@ -357,19 +357,24 @@ async function renderPushCard() {
 function openTracking(o) {
   const box = sideCard("trackingBox");
   const code = (o.tracking || "").trim();
-  box.innerHTML = `
-    <h3><svg><use href="#ic-shipping_truck" /></svg>Seguimiento del envío</h3>
+  const title = '<h3><svg><use href="#ic-shipping_truck" /></svg>Seguimiento del envío</h3>';
+  // Envío propio: el código no se pega en ningún lado, alcanza con el mapa
+  box.innerHTML = o.carrier === "propio" && code
+    ? `${title}
+    <div class="info-block">
+      <div class="value">Este pedido lo entregamos nosotros. Cuando salgamos, lo seguís en el mapa.</div>
+    </div>
+    <div style="display:flex">
+      <a class="btn btn-secondary" href="${escapeHtml(trackingPath(o.number, code))}">Ver en el mapa</a>
+    </div>`
+    : `${title}
     <div class="info-block">
       <div class="label">Código de seguimiento</div>
       <div class="value">${code ? `<strong style="font-family:monospace;font-size:15px;letter-spacing:.04em">${escapeHtml(code)}</strong>` : "Todavía no cargamos el código. Te avisamos apenas esté."}</div>
     </div>
     ${code ? `<div style="display:flex;gap:10px;flex-wrap:wrap">
       <button class="btn btn-third" type="button" id="copyTracking">Copiar código</button>
-      ${
-        o.carrier === "propio"
-          ? `<a class="btn btn-secondary" href="${escapeHtml(trackingPath(o.number, code))}">Ver en el mapa</a>`
-          : '<a class="btn btn-secondary" href="https://www.correoargentino.com.ar/formularios/e-commerce" target="_blank" rel="noopener">Ir al correo</a>'
-      }
+      <a class="btn btn-secondary" href="https://www.correoargentino.com.ar/formularios/e-commerce" target="_blank" rel="noopener">Ir al correo</a>
     </div>` : ""}`;
   box.scrollIntoView({ behavior: "smooth", block: "center" });
   const copy = box.querySelector("#copyTracking");
